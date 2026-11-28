@@ -37,6 +37,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'rescuehealthcheck',
 ]
 
 MIDDLEWARE = [
@@ -125,3 +127,5 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+# Copernicus GHSL population grid (downloaded separately, not in git)
+GHSL_POP_PATH = BASE_DIR / 'data' / 'ghs_pop.tif'

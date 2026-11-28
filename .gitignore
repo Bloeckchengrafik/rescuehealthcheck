@@ -11,3 +11,4 @@ wheels/
 
 .idea/
 *.sqlite3
+data/
