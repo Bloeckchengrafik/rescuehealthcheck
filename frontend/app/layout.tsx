@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "./globals.css";
+import "./operations.css";
 
 export const metadata: Metadata = {
-  title: "rescuehealthcheck",
-  description: "Humanitarian response health monitoring dashboard",
+  title: "Valencia floods · RescueHealthCheck",
+  description: "Copernicus flood observations and a humanitarian response scenario for Valencia.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en">
+      <body>{children}</body>
     </html>
   );
 }

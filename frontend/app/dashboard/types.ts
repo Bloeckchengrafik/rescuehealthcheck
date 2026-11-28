@@ -1,25 +1,21 @@
-export type Risk = "critical" | "high" | "elevated" | "monitor";
-export type MapLayerKey = "observed" | "projected" | "reported";
+export type Coordinates = [number, number];
+export type MapLayerKey = "water" | "trace" | "projected" | "help";
+export type Service = "shelter" | "medical";
 
-export type EventItem = {
+export type FloodArea = {
   id: string;
-  type: string;
-  title: string;
+  name: string;
   location: string;
-  detected: string;
-  status: string;
-  risk: Risk;
-  outlook: string;
-  center: [number, number];
+  center: Coordinates;
+  zoom: number;
+  bounds?: [Coordinates, Coordinates];
 };
 
-export type HealthCheck = {
-  rank: number;
+export type Camp = {
   name: string;
-  risk: Risk;
-  current: string;
-  projected: string;
-  eta: string;
-  utilization: number;
-  shortages: string[];
+  area: string;
+  coordinates: Coordinates;
+  current: number;
+  demandAt72h: number;
+  services: { type: Service; capacity: number }[];
 };
