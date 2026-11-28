@@ -130,5 +130,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+# Copernicus GHSL population grid (downloaded separately, not in git)
+GHSL_POP_PATH = BASE_DIR / 'data' / 'ghs_pop.tif'
 
 CORS_ALLOWED_ORIGINS = ["http://localhost:3000"]
