@@ -1,207 +1,227 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import {
-  GeoJSONSource,
-  Map as MapLibreMap,
-  Marker,
-  NavigationControl,
-  setWorkerUrl,
-} from "maplibre-gl";
-import type { FeatureCollection, Point } from "geojson";
-import type { MapLayerKey } from "../types";
+import { useEffect, useRef, useState } from "react";
+import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+import type { FeatureCollection, LineString, Point } from "geojson";
+import { dataPath, floodAreas, riberaPlaces, type ScenarioForecast } from "../data";
+import type { Coordinates, FloodArea, MapLayerKey } from "../types";
 
-setWorkerUrl(
-  new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString(),
-);
+setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
 
-const impactAreas: FeatureCollection = {
-  type: "FeatureCollection",
-  features: [
-    { type: "Feature", properties: { severity: "critical" }, geometry: { type: "Polygon", coordinates: [[[29.2, 9.8], [29.45, 9.15], [30.25, 8.95], [30.55, 9.55], [30.1, 10.05], [29.2, 9.8]]] } },
-    { type: "Feature", properties: { severity: "warning" }, geometry: { type: "Polygon", coordinates: [[[31.05, 8.65], [31.45, 7.9], [32.25, 7.75], [32.7, 8.35], [32.3, 8.95], [31.05, 8.65]]] } },
-  ],
+const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
+const visibilityLayers: Record<MapLayerKey, string[]> = {
+  water: ["observed-water"],
+  trace: ["flood-trace"],
+  projected: ["movement-casing", "movement", "movement-arrows", "movement-end"],
+  help: ["help-points"],
 };
 
-const movementCoordinates: [number, number][] = [
-  [29.75, 9.25],
-  [30.7, 8.75],
-  [31.55, 8.15],
-  [32.35, 7.85],
+const waterColor = "#2587bb";
+const traceColor = "#885aae";
+const movementColor = "#ab641e";
+const helpColor = "#176853";
+
+const fallbackStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "base", type: "background", paint: { "background-color": "#edf0e9" } }],
+};
+
+const places: { name: string; center: Coordinates; city?: boolean }[] = [
+  { name: "València", center: [-0.3763, 39.4699], city: true },
+  { name: "Torrent", center: [-0.465, 39.443] },
+  { name: "Paiporta", center: [-0.424, 39.414] },
+  { name: "Catarroja", center: [-0.398, 39.401] },
+  { name: "Picassent", center: [-0.466, 39.356] },
+  { name: "L’Albufera", center: [-0.327, 39.347] },
+  ...Object.values(riberaPlaces),
 ];
 
-const movementRoutes: FeatureCollection = {
-  type: "FeatureCollection",
-  features: [
-    { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: movementCoordinates } },
-  ],
-};
+async function loadBasemap(signal: AbortSignal): Promise<StyleSpecification> {
+  try {
+    const response = await fetch("https://tiles.openfreemap.org/styles/positron", {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]),
+    });
+    if (response.ok) return await response.json();
+  } catch {
+    // The local overlays also work without a basemap connection.
+  }
+  return fallbackStyle;
+}
 
-function movementParticles(progress: number): FeatureCollection<Point> {
-  const segmentCount = movementCoordinates.length - 1;
+function movementFeatures(forecast: ScenarioForecast): FeatureCollection<LineString | Point> {
   return {
     type: "FeatureCollection",
-    features: Array.from({ length: 9 }, (_, index) => {
-      const position = (progress + index / 9) % 1;
-      const scaled = position * segmentCount;
-      const segment = Math.min(Math.floor(scaled), segmentCount - 1);
-      const local = scaled - segment;
-      const from = movementCoordinates[segment];
-      const to = movementCoordinates[segment + 1];
-      return {
-        type: "Feature",
-        properties: { opacity: 0.35 + position * 0.65 },
-        geometry: {
-          type: "Point",
-          coordinates: [
-            from[0] + (to[0] - from[0]) * local,
-            from[1] + (to[1] - from[1]) * local,
-          ],
-        },
-      };
+    features: forecast.routes.flatMap((route) => {
+      if (route.length < 2) return [];
+      return [
+        { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route } },
+        { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: route[route.length - 1] } },
+      ];
     }),
   };
 }
 
-const assistancePoints: FeatureCollection = {
-  type: "FeatureCollection",
-  features: [
-    { type: "Feature", properties: { name: "Bentiu PoC — Gate B", risk: "critical" }, geometry: { type: "Point", coordinates: [29.83, 9.25] } },
-    { type: "Feature", properties: { name: "Malakal Transit Centre", risk: "critical" }, geometry: { type: "Point", coordinates: [31.66, 9.53] } },
-    { type: "Feature", properties: { name: "Renk Reception Point", risk: "high" }, geometry: { type: "Point", coordinates: [32.78, 11.83] } },
-    { type: "Feature", properties: { name: "Aweil West Hub", risk: "monitor" }, geometry: { type: "Point", coordinates: [27.4, 8.77] } },
-  ],
-};
+function helpFeatures(forecast: ScenarioForecast): FeatureCollection<Point> {
+  return {
+    type: "FeatureCollection",
+    features: forecast.camps.map((camp) => ({
+      type: "Feature",
+      properties: { name: camp.name, hasGap: camp.services.some((service) => service.shortfall > 0) },
+      geometry: { type: "Point", coordinates: camp.coordinates },
+    })),
+  };
+}
 
-const visibilityLayers: Record<MapLayerKey, string[]> = {
-  observed: ["observed-impact-fill", "observed-impact-line"],
-  projected: ["projected-movement", "projected-particles"],
-  reported: ["reported-assistance-points"],
-};
+function addMovementArrow(map: MapLibreMap) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 24;
+  const context = canvas.getContext("2d");
+  if (!context) return;
 
-type ResponseMapProps = {
-  center: [number, number];
-  forecast: number;
+  context.scale(2, 2);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(4, 2.5);
+  context.lineTo(8, 6);
+  context.lineTo(4, 9.5);
+  context.strokeStyle = "#fffef9";
+  context.lineWidth = 4;
+  context.stroke();
+  context.strokeStyle = movementColor;
+  context.lineWidth = 2;
+  context.stroke();
+  map.addImage("movement-arrow", context.getImageData(0, 0, 24, 24), { pixelRatio: 2 });
+}
+
+function addLayers(map: MapLibreMap) {
+  addMovementArrow(map);
+  map.addSource("aoi", { type: "geojson", data: `${dataPath}/area-of-interest.geojson` });
+  map.addSource("delineation", {
+    type: "geojson", data: `${dataPath}/oct31-observed.geojson`, attribution: "Copernicus EMS · EMSR773",
+  });
+  map.addSource("movement", { type: "geojson", data: empty });
+  map.addSource("help-points", { type: "geojson", data: empty });
+  map.addLayer({ id: "aoi", type: "line", source: "aoi", paint: { "line-color": "#84978f", "line-dasharray": [3, 3], "line-opacity": 0.65 } });
+  map.addLayer({
+    id: "flood-trace", type: "fill", source: "delineation", filter: ["==", ["get", "notation"], "Flood trace"],
+    paint: { "fill-color": traceColor, "fill-opacity": 0.50, "fill-outline-color": "#7c519a" },
+  });
+  map.addLayer({
+    id: "observed-water", type: "fill", source: "delineation", filter: ["==", ["get", "notation"], "Flooded area"],
+    paint: { "fill-color": waterColor, "fill-opacity": 0.65, "fill-outline-color": "#2277a2" },
+  });
+  map.addLayer({
+    id: "movement-casing", type: "line", source: "movement",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#fffef9", "line-width": 7 },
+  });
+  map.addLayer({
+    id: "movement", type: "line", source: "movement",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": movementColor, "line-width": 3.5 },
+  });
+  map.addLayer({
+    id: "movement-arrows", type: "symbol", source: "movement",
+    layout: {
+      "symbol-placement": "line", "symbol-spacing": 55, "icon-image": "movement-arrow",
+      "icon-rotation-alignment": "map", "icon-keep-upright": false, "icon-allow-overlap": true,
+    },
+  });
+  map.addLayer({
+    id: "movement-end", type: "circle", source: "movement", filter: ["==", ["geometry-type"], "Point"],
+    paint: { "circle-radius": 4, "circle-color": movementColor, "circle-stroke-width": 2, "circle-stroke-color": "#fffef9" },
+  });
+  map.addLayer({
+    id: "help-points", type: "circle", source: "help-points",
+    paint: {
+      "circle-radius": 6, "circle-color": ["case", ["get", "hasGap"], "#b64837", helpColor],
+      "circle-stroke-width": 2, "circle-stroke-color": "#fffef9",
+    },
+  });
+}
+
+type Props = {
+  area: FloodArea;
+  forecast: ScenarioForecast;
   layers: Record<MapLayerKey, boolean>;
 };
 
-export function ResponseMap({ center, forecast, layers }: ResponseMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
-  const projectionMarkerRef = useRef<HTMLDivElement | null>(null);
-  const forecastRef = useRef(forecast);
+export function ResponseMap({ area, forecast, layers }: Props) {
+  const container = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState<MapLibreMap | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const element = container.current;
+    if (!element) return;
+    const controller = new AbortController();
+    let map: MapLibreMap | undefined;
+    const markers: Marker[] = [];
 
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      style: "https://tiles.openfreemap.org/styles/liberty",
-      center: [30.5, 8.5],
-      zoom: 5.15,
-      minZoom: 4,
-      maxZoom: 12,
-      attributionControl: { compact: true },
-    });
-    mapRef.current = map;
-    map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
-    let animationFrame = 0;
+    async function initialize() {
+      const style = await loadBasemap(controller.signal);
+      if (controller.signal.aborted || !element) return;
+      try {
+        const activeMap = new MapLibreMap({
+          container: element, style, center: floodAreas[0].center, zoom: floodAreas[0].zoom, minZoom: 7, maxZoom: 14,
+          dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true },
+        });
+        map = activeMap;
+        activeMap.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
+        activeMap.once("style.load", () => {
+          addLayers(activeMap);
+          if (style === fallbackStyle) {
+            for (const place of places) {
+              const label = document.createElement("span");
+              label.className = place.city ? "map-place city" : "map-place";
+              label.textContent = place.name;
+              markers.push(new Marker({ element: label }).setLngLat(place.center).addTo(activeMap));
+            }
+          }
+          setReady(activeMap);
+        });
+      } catch {
+        setFailed(true);
+      }
+    }
 
-    map.on("load", () => {
-      map.addSource("impact-areas", { type: "geojson", data: impactAreas });
-      map.addLayer({ id: "observed-impact-fill", type: "fill", source: "impact-areas", paint: { "fill-color": ["match", ["get", "severity"], "critical", "#b23a32", "#c47a18"], "fill-opacity": 0.17 } });
-      map.addLayer({ id: "observed-impact-line", type: "line", source: "impact-areas", paint: { "line-color": ["match", ["get", "severity"], "critical", "#b23a32", "#c47a18"], "line-width": 2 } });
-
-      map.addSource("movement-routes", { type: "geojson", data: movementRoutes });
-      map.addLayer({ id: "projected-movement", type: "line", source: "movement-routes", paint: { "line-color": "#b66e12", "line-opacity": 0.45, "line-width": 3, "line-dasharray": [2, 2] } });
-      map.addSource("movement-particles", { type: "geojson", data: movementParticles(0) });
-      map.addLayer({
-        id: "projected-particles",
-        type: "circle",
-        source: "movement-particles",
-        paint: {
-          "circle-radius": 3.5,
-          "circle-color": "#b66e12",
-          "circle-opacity": ["get", "opacity"],
-        },
-      });
-
-      const markerElement = document.createElement("div");
-      markerElement.className = "projection-map-marker";
-      const callout = document.createElement("div");
-      callout.className = "projection-map-callout";
-      callout.innerHTML = '<span data-role="label"></span><strong data-role="value"></strong><small>Confidence 0.78 · ensemble median</small>';
-      const initialForecast = forecastRef.current;
-      callout.querySelector<HTMLElement>('[data-role="label"]')!.textContent =
-        `Model projection · +${initialForecast}h`;
-      callout.querySelector<HTMLElement>('[data-role="value"]')!.textContent =
-        `≈ ${initialForecast < 36 ? "26,900" : initialForecast < 60 ? "34,600" : "41,200"} people eastbound`;
-      const target = document.createElement("i");
-      target.className = "projection-target";
-      markerElement.append(callout, target);
-      projectionMarkerRef.current = markerElement;
-      new Marker({ element: markerElement, anchor: "right" })
-        .setLngLat(movementCoordinates.at(-1)!)
-        .addTo(map);
-
-      const animate = (time: number) => {
-        const source = map.getSource("movement-particles") as GeoJSONSource | undefined;
-        source?.setData(movementParticles((time % 2200) / 2200));
-        animationFrame = requestAnimationFrame(animate);
-      };
-      animationFrame = requestAnimationFrame(animate);
-
-      map.addSource("assistance-points", { type: "geojson", data: assistancePoints });
-      map.addLayer({
-        id: "reported-assistance-points",
-        type: "circle",
-        source: "assistance-points",
-        paint: {
-          "circle-radius": 7,
-          "circle-color": "#ffffff",
-          "circle-stroke-width": 4,
-          "circle-stroke-color": ["match", ["get", "risk"], "critical", "#b23a32", "high", "#b66e12", "#174d3a"],
-        },
-      });
-    });
-
+    void initialize();
     return () => {
-      cancelAnimationFrame(animationFrame);
-      map.remove();
-      mapRef.current = null;
-      projectionMarkerRef.current = null;
+      controller.abort();
+      markers.forEach((marker) => marker.remove());
+      map?.remove();
     };
   }, []);
 
   useEffect(() => {
-    mapRef.current?.flyTo({ center, zoom: 6.2, duration: 900, essential: true });
-  }, [center]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map?.isStyleLoaded()) return;
-    (Object.keys(visibilityLayers) as MapLayerKey[]).forEach((key) => {
-      visibilityLayers[key].forEach((layerId) => {
-        if (map.getLayer(layerId)) {
-          map.setLayoutProperty(layerId, "visibility", layers[key] ? "visible" : "none");
-        }
-      });
-    });
-    if (projectionMarkerRef.current) {
-      projectionMarkerRef.current.hidden = !layers.projected;
+    if (!ready) return;
+    if (area.bounds) {
+      ready.fitBounds(area.bounds, { padding: { top: 124, right: 28, bottom: 145, left: 28 }, maxZoom: area.zoom, duration: 550 });
+      return;
     }
-  }, [layers]);
+    ready.easeTo({ center: area.center, zoom: area.zoom, duration: 550 });
+  }, [area, ready]);
 
   useEffect(() => {
-    forecastRef.current = forecast;
-    const marker = projectionMarkerRef.current;
-    if (!marker) return;
-    const people = forecast < 36 ? "26,900" : forecast < 60 ? "34,600" : "41,200";
-    const label = marker.querySelector<HTMLElement>('[data-role="label"]');
-    const value = marker.querySelector<HTMLElement>('[data-role="value"]');
-    if (label) label.textContent = `Model projection · +${forecast}h`;
-    if (value) value.textContent = `≈ ${people} people eastbound`;
-  }, [forecast]);
+    ready?.getSource<GeoJSONSource>("movement")?.setData(movementFeatures(forecast));
+    ready?.getSource<GeoJSONSource>("help-points")?.setData(helpFeatures(forecast));
+  }, [forecast, ready]);
 
-  return <div ref={containerRef} className="map-canvas" aria-label="Interactive map of South Sudan" />;
+  useEffect(() => {
+    if (!ready) return;
+    for (const key of Object.keys(visibilityLayers) as MapLayerKey[]) {
+      for (const layer of visibilityLayers[key]) {
+        ready.setLayoutProperty(layer, "visibility", layers[key] ? "visible" : "none");
+      }
+    }
+  }, [layers, ready]);
+
+  return (
+    <>
+      <div ref={container} className="map-canvas" aria-label="Map of observed flooding and projected movement south of València" />
+      {!ready && <p className="map-status" role="status">{failed ? "Interactive map unavailable. Observation data is shown below." : "Loading map…"}</p>}
+    </>
+  );
 }
