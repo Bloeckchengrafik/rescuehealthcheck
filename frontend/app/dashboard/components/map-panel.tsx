@@ -42,8 +42,11 @@ export function MapPanel({ area, hour, forecast, layers, onHourChange, onToggleL
           )}
           <div className="timeline-panel">
             <div className="timeline-labels"><label className="eyebrow" htmlFor="forecast-hour">Forecast timeline</label><output htmlFor="forecast-hour">+{String(hour).padStart(2, "0")}:00</output></div>
-            <input id="forecast-hour" aria-label="Forecast hour" aria-valuetext={`+${hour} hours`} type="range" min="0" max={forecastHours} step={forecastStep} value={hour} onChange={(event) => onHourChange(Number(event.target.value))} />
-            <div className="ticks" aria-hidden="true">{Array.from({ length: forecastHours / forecastStep + 1 }, (_, index) => <span key={index}>+{String(index * forecastStep).padStart(2, "0")}</span>)}</div>
+            <input id="forecast-hour" aria-label="Forecast hour" aria-valuetext={`+${hour} hours`} type="range" min="12" max={forecastHours} step={forecastStep} value={hour} onChange={(event) => onHourChange(Number(event.target.value))} />
+            <div className="ticks" aria-hidden="true">{Array.from({ length: (forecastHours - 12) / forecastStep + 1 }, (_, index) => {
+              const tickHour = 12 + index * forecastStep;
+              return <span key={tickHour}>+{String(tickHour).padStart(2, "0")}</span>;
+            })}</div>
           </div>
         </div>
       </div>
