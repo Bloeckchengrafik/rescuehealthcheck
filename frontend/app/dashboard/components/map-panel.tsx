@@ -24,8 +24,11 @@ export function MapPanel({ event, forecast, layers, onForecastChange, onToggleLa
         </div>
         <div className="timeline-panel">
           <div className="timeline-labels"><span className="eyebrow">Forecast timeline</span><output>+{String(forecast).padStart(2, "0")}:00</output></div>
-          <input aria-label="Forecast hour" type="range" min="0" max="72" step="6" value={forecast} onChange={(changeEvent) => onForecastChange(Number(changeEvent.target.value))} />
-          <div className="ticks" aria-hidden="true">{Array.from({ length: 13 }, (_, index) => <span key={index}>+{String(index * 6).padStart(2, "0")}</span>)}</div>
+          <input aria-label="Forecast hour" type="range" min="12" max="72" step="6" value={forecast} onChange={(changeEvent) => onForecastChange(Number(changeEvent.target.value))} />
+          <div className="ticks" aria-hidden="true">{Array.from({ length: 11 }, (_, index) => {
+            const hour = 12 + index * 6;
+            return <span key={hour}>+{String(hour).padStart(2, "0")}</span>;
+          })}</div>
         </div>
       </div>
     </section>
