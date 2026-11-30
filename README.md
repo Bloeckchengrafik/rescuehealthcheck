@@ -25,13 +25,13 @@ Crucially, this flood workflow is just one possible pipeline. Through our reusab
 
 Our multidisciplinary team unites software engineering, data science, regional field expertise, and commercial strategy to build Help Point into a lasting organisation:
 
-Christian Bergschneider (Data Engineer): Experienced in data engineering and scalable pipelines, enabling reliable integration of complex geospatial and external datasets.
-Deyanira Borisova (Marketing Strategist): Leads positioning, communications, and outreach to build strong visibility and long-term partner engagement.
-Dr. Oliver Tackenberg (Data Scientist): Brings over 20 years of university research in database development and end-user tools in data science.
-Dr. Sascha Klement (Backend Engineer & Field Expert): Pairs strong backend engineering skills with deep regional familiarity in the Global South, language proficiency, and a cultural-historical research background.
-Vidas Pleta (Business Development): Drives commercial strategy, institutional partnerships, and sustainable growth across international organisations and public-sector buyers.
-Yacine Kacem (Fullstack Engineer): Specialises in end-to-end web development, translating complex technical workflows into accessible, resilient digital products.
-Yann Possmann (Fullstack & ML Engineer): Combines fullstack software development with machine learning expertise to create intelligent, user-ready applications and analytical tools.
+- Christian Bergschneider (Data Engineer): Experienced in data engineering and scalable pipelines, enabling reliable integration of complex geospatial and external datasets.
+- Deyanira Borisova (Marketing Strategist): Leads positioning, communications, and outreach to build strong visibility and long-term partner engagement.
+- Dr. Oliver Tackenberg (Data Scientist): Brings over 20 years of university research in database development and end-user tools in data science.
+- Dr. Sascha Klement (Backend Engineer & Field Expert): Pairs strong backend engineering skills with deep regional familiarity in the Global South, language proficiency, and a cultural-historical research background.
+- Vidas Pleta (Business Development): Drives commercial strategy, institutional partnerships, and sustainable growth across international organisations and public-sector buyers.
+- Yacine Kacem (Fullstack Engineer): Specialises in end-to-end web development, translating complex technical workflows into accessible, resilient digital products.
+- Yann Possmann (Fullstack & ML Engineer): Combines fullstack software development with machine learning expertise to create intelligent, user-ready applications and analytical tools.
 
 ## Commands to run to execute:
 
